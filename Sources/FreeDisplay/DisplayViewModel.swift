@@ -51,6 +51,10 @@ public final class DisplayViewModel: ObservableObject {
     var virtualObservers: [NSObjectProtocol] = []
 
     private var screenObserver: NSObjectProtocol?
+
+    // Custom HiDPI sizes in the display override (#3–#5); see DisplayViewModel+CustomHiDPI.swift.
+    @Published public internal(set) var hiDPINotice: String?
+    @Published public internal(set) var hiDPIActivating = false
     private var localeObserver: NSObjectProtocol?
 
     // Streaming a virtual display into a full-screen window on another display (StreamEngine)

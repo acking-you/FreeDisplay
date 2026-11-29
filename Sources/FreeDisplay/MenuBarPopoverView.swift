@@ -48,6 +48,9 @@ public struct MenuBarPopoverView: View {
                 sliderAndModeControls(disp)
                 brightnessSection
                 allModesDisclosure(disp)
+                if HiDPIOverrideEngine.supports(disp) {
+                    CustomHiDPISection(vm: vm, display: disp)
+                }
             } else {
                 Text(L10n.tr(zh: "未检测到活动显示器", en: "No active display detected"))
                     .foregroundColor(.secondary)
@@ -386,6 +389,14 @@ public struct MenuBarPopoverView: View {
                     in: 0...Double(max(1, steps.count - 1)),
                     step: 1
                 )
+                if let c = cur {
+                    Text(L10n.tr(
+                        zh: "\(c.width) × \(c.height) · 等效 \(disp.scalePercent(for: c.width))% · \(c.refreshRate)Hz · 共 \(steps.count) 档",
+                        en: "\(c.width) × \(c.height) · \(disp.scalePercent(for: c.width))% UI Scale · \(c.refreshRate)Hz · \(steps.count) steps"
+                    ))
+                    .font(.system(size: 10))
+                    .foregroundColor(.secondary)
+                }
             }
 
             HStack(spacing: 12) {
