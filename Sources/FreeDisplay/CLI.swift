@@ -19,6 +19,8 @@ public enum CLIRunner {
             return cmdPreset(args: Array(args.dropFirst()))
         case "brightness":
             return cmdBrightness(args: Array(args.dropFirst()))
+        case "hidpi":
+            return cmdHiDPI(args: Array(args.dropFirst()))
         case "reset":
             BrightnessController.shared.reset(colorTarget())
             print(L10n.tr(
@@ -321,6 +323,12 @@ public enum CLIRunner {
                                                   freedisplay set 1920x1080 --hidpi --hz 144
               freedisplay brightness <20-100>     调节屏幕亮度百分比
               freedisplay reset                   重置屏幕亮度与护眼色温至 100% 原生状态
+              freedisplay hidpi list              列出写入显示器覆盖文件的自定义 HiDPI 档位及其状态
+              freedisplay hidpi add|remove <宽x高>...
+                                                  为外接显示器型号添加或移除「看起来像」档位（画布为 2 倍，需管理员密码）
+              freedisplay hidpi flexible on|off [--step 8|16|32|64]
+                                                  按面板比例生成或移除一组细分 HiDPI 档位（默认步长 16 点）
+              freedisplay hidpi activate          让显示器重新连接以读取新档位，无需拔线
 
             语言说明:
               默认自动跟随 macOS 系统首选语言（中文 / English），也可附加 --lang zh 或 --lang en 预览指定语言。
@@ -341,6 +349,13 @@ public enum CLIRunner {
                                                   freedisplay set 1920x1080 --hidpi --hz 144
               freedisplay brightness <20-100>     Set display brightness percentage
               freedisplay reset                   Reset brightness & eye-care warmth to 100% default
+              freedisplay hidpi list              List custom HiDPI sizes in the display override, with their state
+              freedisplay hidpi add|remove <WxH>...
+                                                  Add or remove looks-like sizes for the external display's model
+                                                  (2x canvas; asks for an administrator password)
+              freedisplay hidpi flexible on|off [--step 8|16|32|64]
+                                                  Add or remove a ladder of fine HiDPI sizes at the panel's aspect (default step 16 pt)
+              freedisplay hidpi activate          Reconnect the display so it reads new sizes, without unplugging it
 
             Language:
               Automatically follows macOS system preferred language (Chinese / English).

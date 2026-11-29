@@ -36,6 +36,10 @@ public final class DisplayViewModel: ObservableObject {
     private let virtualDisplaysKey = "FreeDisplay.virtualHiDPIDisplays"
 
     private var screenObserver: NSObjectProtocol?
+
+    // Custom HiDPI sizes in the display override (#3–#5); see DisplayViewModel+CustomHiDPI.swift.
+    @Published public internal(set) var hiDPINotice: String?
+    @Published public internal(set) var hiDPIActivating = false
     private var localeObserver: NSObjectProtocol?
 
     public init() {
