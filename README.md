@@ -140,6 +140,18 @@ Worth knowing:
   brightness is a gamma table: it dims the picture, not the backlight, and
   other apps that write gamma tables (f.lux, calibration tools) can override
   it.
+- **Custom sizes live in a macOS display override**, at
+  `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-<vendor>/DisplayProductID-<product>`.
+  Every monitor of that model shares it, and macOS reads it when the monitor
+  connects. Activate Now asks the monitor to probe again and, while another
+  display stays on, turns it off and on for the session. It never turns off
+  the only screen, so with one monitor you may still need to replug the cable
+  or restart. Some Macs cap the HiDPI canvas, so macOS may never offer a size
+  that is written.
+- **Virtual displays and streams last only while FreeDisplay runs.** A
+  monitor can blank for a few seconds when a virtual display appears or a
+  mirror starts; FreeDisplay waits for the screens to settle before it
+  decides that a mirror or a stream's target is gone.
 
 ## Get started
 
@@ -200,7 +212,11 @@ All of the app is in `Sources/FreeDisplay/`: `SkyLightEngine.swift` reads and
 applies display modes and works out the presets, `DisplayViewModel.swift`
 holds the app state and the refresh-rate safety net, `MenuBarPopoverView.swift`
 is the SwiftUI panel shared by the popover and the window,
-`BrightnessController.swift` handles DDC/CI and the gamma table, and
+`BrightnessController.swift` handles DDC/CI and the gamma table,
+`HiDPIOverrideEngine.swift` and `DisplayReconnector.swift` write the display
+override and make a monitor re-read it, `VirtualDisplayEngine.swift` owns the
+virtual displays and their mirrors, `StreamEngine.swift` streams one into a
+window, and
 `CLI.swift`, `Localization.swift` and `main.swift` cover the command line, the
 two languages and startup. `build.sh` packages and installs the app. CI builds
 every push and pull request, and a `vX.Y.Z` tag publishes a signed, notarized

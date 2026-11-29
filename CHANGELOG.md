@@ -28,6 +28,12 @@ its section here.
   without mirroring (experimental, SDR only) (#9).
 - **The UI-scale slider shows the current size**, its scale and refresh
   rate, and how many sizes it has.
+- **The virtual HiDPI fallback stays on when the monitor blanks** — a
+  monitor can drop out for a few seconds after it starts mirroring, and a
+  screen change during that turned the fallback off; FreeDisplay now waits for
+  the screens to settle.
+- **The list of all resolutions shows sizes without digit grouping**
+  ("2560 × 1440", not "2,560 × 1,440").
 
 ## [1.3.2] - 2026-11-26
 

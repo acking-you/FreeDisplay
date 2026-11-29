@@ -67,6 +67,8 @@ macOS 为每台显示器维护一份显示模式列表。每一项包含逻辑�
 - **SkyLight 是私有 API。** macOS 更新可能改动它；一旦这些调用不可用，模式切换就会失效，直到 FreeDisplay 跟进更新。
 - **命令行修改的是主显示器。** `status` 会列出所有显示器；连接多台显示器时，面板里有显示器选择器。
 - **硬件亮度需要通过 `IOAVService` 走 DDC/CI**，这是 Apple 芯片 Mac 与显示器通信的途径。FreeDisplay 只把 DDC 命令发给在 I/O Registry 里能对应上自己那路服务的显示器；对应不上的显示器改用 gamma 调光。其他情况下（以及开启暖色时），亮度通过 gamma 表实现：调暗的是画面而不是背光，其他写 gamma 表的应用（f.lux、校色工具）可能覆盖它。
+- **自定义档位写在 macOS 的显示器覆盖文件里**，位于 `/Library/Displays/Contents/Resources/Overrides/DisplayVendorID-<厂商>/DisplayProductID-<型号>`，同型号显示器共用，macOS 在显示器连接时读取。「立即激活」会让显示器重新探测；还有其他显示器亮着时，会把它关闭再打开（仅本次会话）。它从不关闭唯一的屏幕，所以只接一台显示器时可能仍需拔插线缆或重启。有些 Mac 的 HiDPI 画布有上限，写入的档位未必会被 macOS 提供。
+- **虚拟屏和串流只在 FreeDisplay 运行时存在。** 新建虚拟屏或开始镜像时，显示器可能黑屏几秒；FreeDisplay 会等屏幕稳定后，再判断镜像或串流的目标是否已断开。
 
 ## 快速开始
 
@@ -110,7 +112,7 @@ freedisplay virtual list                   # 另有 virtual on|off|remove <名�
 
 ## 开发
 
-应用代码都在 `Sources/FreeDisplay/`：`SkyLightEngine.swift` 读取、应用显示模式并计算预设，`DisplayViewModel.swift` 保存应用状态和刷新率防黑屏逻辑，`MenuBarPopoverView.swift` 是菜单栏面板与主窗口共用的 SwiftUI 界面，`BrightnessController.swift` 负责 DDC/CI 和 gamma 表，`CLI.swift`、`Localization.swift`、`main.swift` 分别负责命令行、双语和启动流程。`build.sh` 负责打包和安装。CI 会编译每次推送和 PR；推送 `vX.Y.Z` 标签后，`scripts/release/macos_package.py` 生成签名并公证的 DMG 并发布（[更新日志](CHANGELOG.md)）。修改时必须遵守的规则见 [AGENTS.md](AGENTS.md)。
+应用代码都在 `Sources/FreeDisplay/`：`SkyLightEngine.swift` 读取、应用显示模式并计算预设，`DisplayViewModel.swift` 保存应用状态和刷新率防黑屏逻辑，`MenuBarPopoverView.swift` 是菜单栏面板与主窗口共用的 SwiftUI 界面，`BrightnessController.swift` 负责 DDC/CI 和 gamma 表，`HiDPIOverrideEngine.swift` 和 `DisplayReconnector.swift` 负责写入显示器覆盖文件并让显示器重新读取，`VirtualDisplayEngine.swift` 管理虚拟屏及其镜像，`StreamEngine.swift` 把虚拟屏串流到窗口，`CLI.swift`、`Localization.swift`、`main.swift` 分别负责命令行、双语和启动流程。`build.sh` 负责打包和安装。CI 会编译每次推送和 PR；推送 `vX.Y.Z` 标签后，`scripts/release/macos_package.py` 生成签名并公证的 DMG 并发布（[更新日志](CHANGELOG.md)）。修改时必须遵守的规则见 [AGENTS.md](AGENTS.md)。
 
 ```bash
 swift build -c release
