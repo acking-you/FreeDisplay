@@ -133,12 +133,9 @@ public final class DisplayViewModel: ObservableObject {
         if let s = engine.session {
             // While a panel mirrors the virtual HiDPI display, list the two as one: the virtual display, whose modes
             // the controls switch, under the panel's name and size. The mirroring panel itself is hidden.
-            if let panel = list.first(where: { $0.id == s.physicalID }) {
-                let hz = panel.currentMode?.refreshRate ?? panel.maxRefreshRate
-                mirroredPanelNativeModes = panel.sliderModes(hiDPI: true, refreshRate: hz)
-                    .filter { $0.width < s.nativeWidth }
-                    .sorted { $0.width > $1.width }
-            }
+            // A mirroring panel is not in the active list; read its own modes directly.
+            let hz = list.first(where: { $0.id == s.virtualID })?.currentMode?.refreshRate ?? 60
+            mirroredPanelNativeModes = Self.nativeFractionalModes(of: s, preferredHz: hz)
             list.removeAll { $0.id == s.physicalID }
             list = list.map { d in
                 guard d.id == s.virtualID else { return d }
@@ -185,6 +182,31 @@ public final class DisplayViewModel: ObservableObject {
     }
 
     // MARK: - Virtual-display HiDPI fallback
+
+    /// The panel's own fractional HiDPI modes while it mirrors the fallback's virtual display, one per size, at
+    /// `preferredHz` when offered: the native sizes to go back to (#8).
+    private static func nativeFractionalModes(of s: VirtualDisplayEngine.Session, preferredHz hz: Int) -> [DisplayModeItem] {
+        let ratio = Double(s.nativeWidth) / Double(max(1, s.nativeHeight))
+        // While mirroring, the panel also lists the mirrored size as a mode of its own; that one isn't native.
+        let mirrorMode = SkyLightEngine.shared.fetchCurrentModeNumber(for: s.physicalID)
+        var best: [String: DisplayModeItem] = [:]
+        for m in SkyLightEngine.shared.fetchAllModes(for: s.physicalID)
+        where m.isSafe && m.isHiDPI && m.refreshRate > 0 && abs(m.aspectRatio - ratio) < 0.04
+            && m.width < s.nativeWidth - 8 && m.width * 2 > s.nativeWidth + 8
+            && m.modeNumber != mirrorMode && !(m.width == s.targetWidth && m.height == s.targetHeight) {
+            let key = "\(m.width)x\(m.height)"
+            guard let e = best[key] else {
+                best[key] = m
+                continue
+            }
+            let mHits = m.refreshRate == hz, eHits = e.refreshRate == hz
+            if (mHits && !eHits) || (mHits == eHits && (m.refreshRate > e.refreshRate
+                || (m.refreshRate == e.refreshRate && m.depth > e.depth))) {
+                best[key] = m
+            }
+        }
+        return best.values.sorted { $0.width > $1.width }
+    }
 
     public var virtualHiDPIAvailable: Bool { VirtualDisplayEngine.shared.isAvailable }
 
