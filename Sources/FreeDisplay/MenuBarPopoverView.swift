@@ -401,9 +401,6 @@ public struct MenuBarPopoverView: View {
                     .labelsHidden()
                     .frame(width: 86)
                     .controlSize(.small)
-                    if !disp.isBuiltIn {
-                        RefreshCounterHelpButton()
-                    }
                 }
             }
         }
@@ -718,42 +715,6 @@ public struct MenuBarPopoverView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             }
-        }
-    }
-}
-
-struct RefreshCounterHelpButton: View {
-    @State private var isPresented = false
-
-    var body: some View {
-        let title = L10n.tr(zh: "怎样隐藏屏幕角落的数字？", en: "How do I hide the number in the corner?")
-        Button {
-            isPresented = true
-        } label: {
-            Image(systemName: "questionmark.circle")
-        }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(title)
-        .help(title)
-        .popover(isPresented: $isPresented) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title).font(.headline)
-                Text(L10n.tr(
-                    zh: "FreeDisplay 不会在桌面上显示刷新率。用显示器的实体按键或摇杆打开菜单，在「游戏」或「游戏辅助」中找「刷新率显示」或「FPS 计数器」。关掉计数器不会改变实际刷新率。",
-                    en: "FreeDisplay doesn’t draw a counter on the desktop. Use the monitor’s buttons or joystick to open its menu. Look under Gaming or Game Assist for “Refresh Rate” or “FPS Counter.” Turning off the counter won’t change your refresh rate."
-                ))
-                Text(L10n.tr(
-                    zh: "不确定来源？按 ⇧⌘3 截图，在手机上查看。如果截图里也有数字，请检查游戏或性能监控工具的叠加显示。",
-                    en: "Not sure? Press Shift-Command-3 and view the screenshot on your phone. If the number is in the image, check your game or performance monitor for an overlay."
-                ))
-                Button(L10n.tr(zh: "关闭说明", en: "Close Help")) {
-                    isPresented = false
-                }
-                .controlSize(.small)
-            }
-            .padding(12)
-            .frame(width: 280, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

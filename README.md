@@ -159,18 +159,6 @@ freedisplay reset                          # brightness back to 100%, warmth off
 `freedisplay` with no command opens the app; `--silent` starts it in the menu
 bar without the window.
 
-### How do I hide the “144” in the corner of my screen?
-
-You can keep running at 144 Hz. FreeDisplay shows the rate in its panel, not
-over the desktop. On an external monitor, use its physical buttons or joystick
-to open its own menu. Look under **Gaming** or **Game Assist** and turn off
-**Refresh Rate Display** or **FPS Counter** (the name varies by model).
-
-If you're not sure where the number comes from, press **Shift-Command-3** and
-view the screenshot on another device. If the number is in the image, check
-your game or performance-monitoring app for an overlay instead. The **?**
-beside **Refresh** in FreeDisplay also explains these steps.
-
 ## Development
 
 All of the app is in `Sources/FreeDisplay/`: `SkyLightEngine.swift` reads and
