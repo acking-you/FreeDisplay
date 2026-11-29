@@ -125,7 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             viewModel.revertRefreshRateChange()
         }
         StreamEngine.shared.stop()
-        VirtualDisplayEngine.shared.stop()
+        VirtualDisplayEngine.shared.stopAll()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -34,6 +34,21 @@ public final class DisplayViewModel: ObservableObject {
     private var virtualTimer: Timer?
     private var virtualRestoreTried: Set<String> = []
     private let virtualDisplaysKey = "FreeDisplay.virtualHiDPIDisplays"
+    /// Panels the user kept a #8 mirrored size on: physical key → "WxH".
+    private let virtualTargetsKey = "FreeDisplay.virtualHiDPITargets"
+
+    // Standalone virtual displays (#6), their mirrors onto real panels (#7) and HiDPI sizes past the canvas cap (#8);
+    // the logic is in DisplayViewModel+VirtualDisplays.swift.
+    @Published public internal(set) var virtualConfigs: [VirtualDisplayConfig] = VirtualDisplayStore.load()
+    @Published public internal(set) var customBusy: Set<UUID> = []
+    @Published public internal(set) var mirrorConfirmSeconds: Int = 0
+    @Published public internal(set) var pendingMirrorPanel: CGDirectDisplayID?
+    @Published public internal(set) var unswitchableSizes: [CGDirectDisplayID: Set<String>] = [:]
+    /// While a panel mirrors the fallback's virtual display: its own HiDPI sizes, to go back to.
+    @Published public private(set) var mirroredPanelNativeModes: [DisplayModeItem] = []
+    var mirrorTimer: Timer?
+    var mirrorRestoreTried: Set<String> = []
+    var virtualObservers: [NSObjectProtocol] = []
 
     private var screenObserver: NSObjectProtocol?
     private var localeObserver: NSObjectProtocol?
@@ -63,6 +78,7 @@ public final class DisplayViewModel: ObservableObject {
                 guard let self = self else { return }
                 self.refreshDisplays()
                 self.syncVirtualHiDPI()
+                self.syncCustomVirtualDisplays()
                 BrightnessController.shared.reapply(to: self.colorDisplayIDs)
                 self.loadColorSettings()
             }
@@ -88,6 +104,7 @@ public final class DisplayViewModel: ObservableObject {
                 self?.streamNeedsPermission = reason == .permissionDenied
             }
         }
+        setUpVirtualDisplays()
     }
 
     deinit {
@@ -106,9 +123,16 @@ public final class DisplayViewModel: ObservableObject {
     public func refreshDisplays() {
         language = L10n.current
         var list = SkyLightEngine.shared.queryDisplays()
-        if let s = VirtualDisplayEngine.shared.session {
+        let engine = VirtualDisplayEngine.shared
+        if let s = engine.session {
             // While a panel mirrors the virtual HiDPI display, list the two as one: the virtual display, whose modes
             // the controls switch, under the panel's name and size. The mirroring panel itself is hidden.
+            if let panel = list.first(where: { $0.id == s.physicalID }) {
+                let hz = panel.currentMode?.refreshRate ?? panel.maxRefreshRate
+                mirroredPanelNativeModes = panel.sliderModes(hiDPI: true, refreshRate: hz)
+                    .filter { $0.width < s.nativeWidth }
+                    .sorted { $0.width > $1.width }
+            }
             list.removeAll { $0.id == s.physicalID }
             list = list.map { d in
                 guard d.id == s.virtualID else { return d }
@@ -126,9 +150,28 @@ public final class DisplayViewModel: ObservableObject {
                 )
             }
         } else {
-            // a virtual display that is going away after a stop
-            list.removeAll { CGDisplayVendorNumber($0.id) == VirtualDisplayEngine.vendorID }
+            mirroredPanelNativeModes = []
         }
+        // A panel mirroring a custom virtual display is driven by it: list only the virtual display, named after both.
+        list.removeAll { engine.mirrors[$0.id] != nil }
+        list = list.map { d in
+            guard let custom = engine.customDisplays.values.first(where: { $0.displayID == d.id }) else { return d }
+            let panel = engine.mirrors.values.first { $0.virtualID == d.id }
+            return DisplayDevice(
+                id: d.id,
+                name: panel.map { "\(custom.config.name) → \($0.physicalName)" } ?? custom.config.name,
+                isBuiltIn: false,
+                diagonalInches: d.diagonalInches,
+                nativeWidth: d.nativeWidth,
+                nativeHeight: d.nativeHeight,
+                nativePPI: d.nativePPI,
+                currentMode: d.currentMode,
+                safeModes: d.safeModes
+            )
+        }
+        // a virtual display that is going away after a stop
+        let owned = engine.ownedDisplayIDs
+        list.removeAll { CGDisplayVendorNumber($0.id) == VirtualDisplayEngine.vendorID && !owned.contains($0.id) }
         displays = list
         if !list.contains(where: { $0.id == selectedDisplayID }), let first = list.first {
             selectedDisplayID = first.id
@@ -145,6 +188,9 @@ public final class DisplayViewModel: ObservableObject {
         if let s = VirtualDisplayEngine.shared.session, id == s.virtualID {
             return s.physicalID
         }
+        if let m = VirtualDisplayEngine.shared.mirrors.values.first(where: { $0.virtualID == id }) {
+            return m.physicalID
+        }
         return id
     }
 
@@ -160,12 +206,13 @@ public final class DisplayViewModel: ObservableObject {
     }
 
     /// Turns the virtual-display fallback on for the selected display. It is undone after 15 seconds unless the user
-    /// keeps it, the same safety net as a refresh-rate change.
-    public func enableVirtualHiDPI() {
+    /// keeps it, the same safety net as a refresh-rate change. With a `target`, the virtual display offers just that
+    /// looks-like size: one macOS can't give the panel itself (#8).
+    public func enableVirtualHiDPI(target: (width: Int, height: Int)? = nil) {
         guard let disp = selectedDisplay, !disp.isBuiltIn, !disp.virtualHiDPI, !virtualBusy else { return }
         virtualBusy = true
         Task { @MainActor in
-            let result = await VirtualDisplayEngine.shared.start(for: disp)
+            let result = await VirtualDisplayEngine.shared.start(for: disp, target: target)
             self.virtualBusy = false
             switch result {
             case .success(let virtualID):
@@ -186,11 +233,17 @@ public final class DisplayViewModel: ObservableObject {
     public func confirmVirtualHiDPI() {
         guard let s = VirtualDisplayEngine.shared.session else { return }
         cancelVirtualTimer()
-        var kept = UserDefaults.standard.stringArray(forKey: virtualDisplaysKey) ?? []
-        if !kept.contains(s.physicalKey) {
-            kept.append(s.physicalKey)
+        if let w = s.targetWidth, let h = s.targetHeight {
+            var targets = UserDefaults.standard.dictionary(forKey: virtualTargetsKey) as? [String: String] ?? [:]
+            targets[s.physicalKey] = "\(w)x\(h)"
+            UserDefaults.standard.set(targets, forKey: virtualTargetsKey)
+        } else {
+            var kept = UserDefaults.standard.stringArray(forKey: virtualDisplaysKey) ?? []
+            if !kept.contains(s.physicalKey) {
+                kept.append(s.physicalKey)
+            }
+            UserDefaults.standard.set(kept, forKey: virtualDisplaysKey)
         }
-        UserDefaults.standard.set(kept, forKey: virtualDisplaysKey)
         showFlashMessage(L10n.tr(zh: "已保留虚拟屏 HiDPI，下次启动自动开启", en: "Virtual HiDPI kept; it comes back on next launch"))
     }
 
@@ -198,7 +251,19 @@ public final class DisplayViewModel: ObservableObject {
         stopVirtualHiDPI(message: L10n.tr(zh: "已关闭虚拟屏，回到原生模式", en: "Virtual display off, back to native modes"))
     }
 
-    private func stopVirtualHiDPI(message: String) {
+    /// Leaves the fallback for one of the panel's own HiDPI modes (#8): unmirror, release the virtual display, then
+    /// switch the panel to `mode`.
+    public func returnToNativeMode(_ mode: DisplayModeItem) {
+        stopVirtualHiDPI(
+            message: L10n.tr(
+                zh: "已关闭虚拟屏，切换到原生 \(mode.width)×\(mode.height) HiDPI",
+                en: "Virtual display off; switched to native \(mode.width)×\(mode.height) HiDPI"
+            ),
+            thenApply: mode.modeNumber
+        )
+    }
+
+    private func stopVirtualHiDPI(message: String, thenApply next: Int32? = nil) {
         guard let s = VirtualDisplayEngine.shared.session else { return }
         cancelVirtualTimer()
         // Tearing the virtual display down ends with a permanent configuration commit, which would also keep an
@@ -208,7 +273,11 @@ public final class DisplayViewModel: ObservableObject {
         }
         let kept = (UserDefaults.standard.stringArray(forKey: virtualDisplaysKey) ?? []).filter { $0 != s.physicalKey }
         UserDefaults.standard.set(kept, forKey: virtualDisplaysKey)
-        VirtualDisplayEngine.shared.stop()
+        var targets = UserDefaults.standard.dictionary(forKey: virtualTargetsKey) as? [String: String] ?? [:]
+        if targets.removeValue(forKey: s.physicalKey) != nil {
+            UserDefaults.standard.set(targets, forKey: virtualTargetsKey)
+        }
+        VirtualDisplayEngine.shared.stop(thenApply: next)
         selectedDisplayID = s.physicalID
         refreshDisplays()
         showFlashMessage(message)
@@ -259,16 +328,26 @@ public final class DisplayViewModel: ObservableObject {
         guard VirtualDisplayEngine.shared.isAvailable, !virtualBusy else { return }
         VirtualDisplayEngine.shared.sweepLeftovers()
         let kept = UserDefaults.standard.stringArray(forKey: virtualDisplaysKey) ?? []
+        let targets = UserDefaults.standard.dictionary(forKey: virtualTargetsKey) as? [String: String] ?? [:]
         let panels = displays.filter { !$0.isBuiltIn && !$0.virtualHiDPI }
         virtualRestoreTried.formIntersection(panels.map { VirtualDisplayEngine.key(for: $0.id) })
+        // A kept #8 size comes back only while the panel still lacks it natively.
+        func missingTarget(_ d: DisplayDevice) -> (width: Int, height: Int)? {
+            guard let text = targets[VirtualDisplayEngine.key(for: d.id)],
+                  let (w, h) = VirtualDisplayStore.parseSize(text),
+                  !d.safeModes.contains(where: { $0.isHiDPI && $0.width == w && $0.height == h }) else { return nil }
+            return (w, h)
+        }
         guard let disp = panels.first(where: {
             let key = VirtualDisplayEngine.key(for: $0.id)
-            return kept.contains(key) && !virtualRestoreTried.contains(key) && $0.fractionalHiDPIModes.isEmpty
+            guard !virtualRestoreTried.contains(key), VirtualDisplayEngine.shared.mirrors[$0.id] == nil else { return false }
+            return (kept.contains(key) && $0.fractionalHiDPIModes.isEmpty) || missingTarget($0) != nil
         }) else { return }
         virtualRestoreTried.insert(VirtualDisplayEngine.key(for: disp.id))
         virtualBusy = true
+        let target = missingTarget(disp)
         Task { @MainActor in
-            let result = await VirtualDisplayEngine.shared.start(for: disp)
+            let result = await VirtualDisplayEngine.shared.start(for: disp, target: target)
             self.virtualBusy = false
             if case .success(let virtualID) = result, self.selectedDisplayID == disp.id {
                 self.selectedDisplayID = virtualID
@@ -446,7 +525,7 @@ public final class DisplayViewModel: ObservableObject {
         }
     }
 
-    private func showFlashMessage(_ msg: String) {
+    func showFlashMessage(_ msg: String) {
         statusMessage = msg
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 2_500_000_000)

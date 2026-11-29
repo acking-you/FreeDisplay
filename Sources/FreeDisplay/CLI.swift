@@ -19,6 +19,8 @@ public enum CLIRunner {
             return cmdPreset(args: Array(args.dropFirst()))
         case "brightness":
             return cmdBrightness(args: Array(args.dropFirst()))
+        case "virtual":
+            return cmdVirtual(args: Array(args.dropFirst()))
         case "reset":
             BrightnessController.shared.reset(colorTarget())
             print(L10n.tr(
@@ -321,6 +323,11 @@ public enum CLIRunner {
                                                   freedisplay set 1920x1080 --hidpi --hz 144
               freedisplay brightness <20-100>     调节屏幕亮度百分比
               freedisplay reset                   重置屏幕亮度与护眼色温至 100% 原生状态
+              freedisplay virtual list            列出保存的虚拟屏
+              freedisplay virtual create <名称> <宽x高> [--hz <刷新率>] [--lodpi] [--at-launch]
+                                                  保存一块独立虚拟屏（默认 HiDPI，画布为 2 倍），并让运行中的 FreeDisplay 开启它
+              freedisplay virtual on|off|remove <名称>
+                                                  开启、关闭或删除虚拟屏（虚拟屏只在 FreeDisplay 运行时存在）
 
             语言说明:
               默认自动跟随 macOS 系统首选语言（中文 / English），也可附加 --lang zh 或 --lang en 预览指定语言。
@@ -341,6 +348,12 @@ public enum CLIRunner {
                                                   freedisplay set 1920x1080 --hidpi --hz 144
               freedisplay brightness <20-100>     Set display brightness percentage
               freedisplay reset                   Reset brightness & eye-care warmth to 100% default
+              freedisplay virtual list            List saved virtual displays
+              freedisplay virtual create <name> <WxH> [--hz <rate>] [--lodpi] [--at-launch]
+                                                  Save a standalone virtual display (HiDPI with a 2x canvas unless --lodpi)
+                                                  and have the running FreeDisplay turn it on
+              freedisplay virtual on|off|remove <name>
+                                                  Turn a virtual display on or off, or delete it (they exist only while FreeDisplay runs)
 
             Language:
               Automatically follows macOS system preferred language (Chinese / English).

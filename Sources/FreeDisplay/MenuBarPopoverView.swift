@@ -31,12 +31,18 @@ public struct MenuBarPopoverView: View {
                 virtualConfirmBanner
             }
 
+            if vm.mirrorConfirmSeconds > 0 {
+                MirrorConfirmBanner(vm: vm)
+            }
+
             if let disp = vm.selectedDisplay {
                 currentStatusCard(disp)
                 if disp.virtualHiDPI {
                     virtualActiveCard
                 } else if disp.fractionalHiDPIModes.isEmpty {
                     integerScalingNotice(disp)
+                } else if !vm.hiDPITargets(for: disp).isEmpty {
+                    BeyondCapCard(vm: vm, display: disp)
                 }
                 presetsSection(disp)
                 sliderAndModeControls(disp)
@@ -50,6 +56,10 @@ public struct MenuBarPopoverView: View {
 
             if vm.streamState != .idle || !vm.streamSources.isEmpty {
                 streamSection
+            }
+
+            if vm.virtualHiDPIAvailable {
+                VirtualDisplaysSection(vm: vm)
             }
 
             Divider()
@@ -249,6 +259,7 @@ public struct MenuBarPopoverView: View {
             .font(.system(size: 10.5))
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)
+            NativeReturnRow(vm: vm)
             Button(L10n.tr(zh: "关闭虚拟屏", en: "Turn Off Virtual Display")) {
                 vm.disableVirtualHiDPI()
             }
