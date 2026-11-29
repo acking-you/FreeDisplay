@@ -72,13 +72,39 @@ whole app is about 1.5 MB.
   display with HiDPI modes and have the monitor mirror it, so the presets
   work again. It costs HDR and a little GPU time, lasts only while
   FreeDisplay runs, and switches back after 15 seconds unless you keep it.
+- **Custom HiDPI sizes on the monitor itself** — type a looks-like size
+  (1792 × 1008, say, rendered on a 3584 × 2016 canvas) and FreeDisplay adds
+  it to the macOS display override for that monitor model, with no virtual
+  display. **Flexible Scaling** adds a whole ladder at the panel's aspect
+  ratio, every 16 points by default, so the scale slider moves in fine steps.
+  Each size shows whether it is written, offered by macOS, or in use.
+  Writing asks for an administrator password, the file is shared by monitors
+  of the same model, and FreeDisplay removes only the sizes it added.
+  **Activate Now** makes the monitor re-read the file without unplugging it,
+  and puts its mode, position and main-display role back.
+- **Standalone virtual displays** — saved displays with a name, a
+  looks-like size, HiDPI on or off and a refresh rate, for a headless Mac or
+  remote desktop. Each one can be created when FreeDisplay starts.
+- **Mirror a virtual display onto a chosen monitor** — pick the source and
+  the target; the mirror reverts after 15 seconds unless you keep it, can be
+  remembered for when that monitor reconnects, and puts the monitor's
+  previous mode back when it ends.
+- **Sizes past the HiDPI canvas cap** — when macOS caps a monitor's HiDPI
+  canvas below twice the panel (some 5K2K ultrawides), the panel lists the
+  missing looks-like sizes as mirrored and gives them through a virtual
+  display; choosing a native size again unmirrors first.
+- **Stream a virtual display (experimental)** — show a virtual display's
+  picture in a full-screen window on another monitor, which keeps its own
+  desktop and mode. It asks for Screen Recording permission the first time.
+  Esc or Stop Streaming ends it, and it stops by itself when either display
+  goes away. SDR only, with no picture-in-picture or input forwarding.
 - **Updates itself** — checks GitHub Releases once a day (turn it off or
   check by hand at the bottom of the panel) and, with one click, downloads
   the new version with a progress bar and speed, checks its SHA-256 and that
   it is signed by the same Developer ID team, replaces the app and reopens
   it.
 - **A command line** — `freedisplay status | list | preset | set | brightness |
-  reset`, for scripts and shortcuts.
+  reset | hidpi | virtual`, for scripts and shortcuts.
 - **Chinese and English** — the app and the CLI follow the macOS language;
   `--lang en` or `--lang zh` overrides it.
 - **Small and local** — Swift, AppKit and SwiftUI with no dependencies; no
@@ -154,7 +180,16 @@ freedisplay preset 125                     # 125 | 133 | 160 | 100
 freedisplay set 2048x1152 --hidpi --hz 144
 freedisplay brightness 80                  # 20–100
 freedisplay reset                          # brightness back to 100%, warmth off
+freedisplay hidpi add 1792x1008            # add a looks-like size for this monitor model (admin password)
+freedisplay hidpi flexible on --step 16    # or a ladder of fine sizes; `off` removes only those
+freedisplay hidpi activate                 # have the monitor re-read the sizes without unplugging it
+freedisplay hidpi list                     # each size: written, offered by macOS, or in use
+freedisplay virtual create Remote 1920x1080 --hz 60 --at-launch
+freedisplay virtual list                   # also: virtual on|off|remove <name>
 ```
+
+A virtual display exists only while FreeDisplay runs, so `virtual` saves the
+display and asks the running app to create or remove it.
 
 `freedisplay` with no command opens the app; `--silent` starts it in the menu
 bar without the window.

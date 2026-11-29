@@ -47,8 +47,13 @@
 - **刷新率防黑屏** —— 在刷新率菜单里改刷新率只对本次会话生效；10 秒内确认才保留，否则自动回到原模式。分辨率修改会保存，重启后依然有效。
 - **亮度与护眼暖色，每台显示器各调各的** —— 显示器响应 DDC/CI 时直接调它的硬件亮度（20%–100%），否则改用它的 gamma 表；暖色 0%–50%，适合夜间。每台显示器各自记住，显示器配置变化后自动重新应用。
 - **虚拟屏兜底（实验性）** —— 当 macOS 没有给显示器任何介于 2 倍和原生之间的 HiDPI 档位时（例如 2560 × 1440 面板只有 1280 × 720 HiDPI），面板会提供一键新建带 HiDPI 模式的虚拟屏、让显示器镜像它，预设就又能用了。代价是不支持 HDR、GPU 占用略高，只在 FreeDisplay 运行时有效；开启后 15 秒内不确认会自动还原。
+- **为显示器本身添加自定义 HiDPI 档位** —— 输入「看起来像」的尺寸（例如 1792 × 1008，以 3584 × 2016 画布渲染），FreeDisplay 会把它写入该显示器型号的 macOS 显示器覆盖文件，不需要虚拟屏。**细分缩放（Flexible Scaling）** 按面板比例一次加入一整组档位（默认每 16 点一档），缩放滑块就能细调。每个档位都标明「已写入」「macOS 已提供」或「使用中」。写入需要管理员密码，同型号显示器共用这个文件，FreeDisplay 只移除自己添加的档位。**立即激活** 让显示器重新读取文件，无需拔线，之后恢复原来的模式、位置和主屏。
+- **独立虚拟屏** —— 保存带名称、「看起来像」尺寸、HiDPI 开关和刷新率的虚拟屏，适合无头 Mac 和远程桌面；每块都可以设为 FreeDisplay 启动时创建。
+- **把虚拟屏镜像到指定显示器** —— 自选源和目标；15 秒内不确认会自动还原，可以记住关联、在那台显示器重新连接时恢复，解除镜像时恢复显示器原来的模式。
+- **补上 HiDPI 画布上限缺失的档位** —— macOS 给某些显示器（如部分 5K2K 超宽屏）的 HiDPI 画布达不到面板的 2 倍时，面板会把缺失的逻辑尺寸标为「需虚拟屏镜像」，并通过虚拟屏提供；切回原生档位时先解除镜像。
+- **串流虚拟屏（实验性）** —— 把虚拟屏画面显示在另一台显示器的全屏窗口里，目标屏仍是独立桌面，模式不变。首次使用会请求屏幕录制权限；按 Esc 或点「停止串流」结束，任一显示器断开时自动停止。仅支持 SDR，没有画中画和输入转发。
 - **自动更新** —— 每天检查一次 GitHub Releases（可以在面板底部关闭，或手动检查）。一键即可下载新版本，下载时显示进度条和网速，随后校验 SHA-256 和 Developer ID 开发者签名，替换应用并自动重启。
-- **命令行** —— `freedisplay status | list | preset | set | brightness | reset`，方便脚本和快捷指令调用。
+- **命令行** —— `freedisplay status | list | preset | set | brightness | reset | hidpi | virtual`，方便脚本和快捷指令调用。
 - **中英双语** —— 应用和命令行跟随 macOS 系统语言；`--lang zh` 或 `--lang en` 可手动指定。
 - **小巧、纯本地** —— 用 Swift、AppKit、SwiftUI 编写，无第三方依赖；没有后台守护进程，无需账号；除了向 GitHub 检查更新，不联网。开机自启使用系统的登录项服务。
 
@@ -91,7 +96,15 @@ freedisplay preset 125                     # 125 | 133 | 160 | 100
 freedisplay set 2048x1152 --hidpi --hz 144
 freedisplay brightness 80                  # 20–100
 freedisplay reset                          # 亮度恢复 100%，关闭暖色
+freedisplay hidpi add 1792x1008            # 为该显示器型号添加「看起来像」档位（需管理员密码）
+freedisplay hidpi flexible on --step 16    # 或一组细分档位；off 只移除这些
+freedisplay hidpi activate                 # 让显示器重新读取档位，无需拔线
+freedisplay hidpi list                     # 每个档位：已写入、macOS 已提供或使用中
+freedisplay virtual create Remote 1920x1080 --hz 60 --at-launch
+freedisplay virtual list                   # 另有 virtual on|off|remove <名称>
 ```
+
+虚拟屏只在 FreeDisplay 运行时存在，所以 `virtual` 命令会保存配置，并让运行中的应用创建或移除它。
 
 不带命令运行 `freedisplay` 会打开应用；`--silent` 只在菜单栏启动，不弹出窗口。
 

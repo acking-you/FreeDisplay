@@ -6,6 +6,29 @@ its section here.
 
 ## [Unreleased]
 
+- **Custom HiDPI sizes on the monitor itself** — add a looks-like size, and
+  FreeDisplay writes it to the macOS display override for that monitor model,
+  keeping the file's other settings and removing only what it added (#3).
+- **Flexible Scaling** — a ladder of HiDPI sizes at the panel's aspect ratio,
+  every 8, 16, 32 or 64 points, for a scale slider with fine steps; turning it
+  off removes only the generated sizes (#4).
+- **Activate Now** — the monitor re-reads its new sizes without unplugging
+  it, and gets its mode, position and main-display role back; when macOS
+  still doesn't offer them, the panel says to replug the cable (#5).
+- **Standalone virtual displays** — saved displays with their own name,
+  size, HiDPI setting and refresh rate, created on demand or when
+  FreeDisplay starts (#6).
+- **Mirror a virtual display onto a chosen monitor**, with a 15-second
+  confirmation, an optional saved association for reconnects, and the
+  monitor's previous mode put back afterwards (#7).
+- **HiDPI sizes past the canvas cap** — sizes macOS can't give a monitor
+  because of its HiDPI canvas limit are listed as mirrored and given through
+  a virtual display (#8).
+- **Stream a virtual display** to a full-screen window on another monitor
+  without mirroring (experimental, SDR only) (#9).
+- **The UI-scale slider shows the current size**, its scale and refresh
+  rate, and how many sizes it has.
+
 ## [1.3.2] - 2026-11-26
 
 - **Brightness stays on the display you set it for** — with more than one

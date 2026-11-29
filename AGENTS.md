@@ -44,6 +44,16 @@ Rules for changing this repository. `CLAUDE.md` is a symlink to this file.
   loaded with `dlsym`), or, without one, be the only match for the display's
   vendor, product and serial number. A display it can't match gets gamma
   dimming, never another display's DDC.
+- `HiDPIOverrideEngine.swift` is the only code that writes the display
+  override (`/Library/Displays/Contents/Resources/Overrides`, key
+  `scale-resolutions`). It merges into the model's file, records the sizes it
+  added in `FreeDisplay.customHiDPI`, and removes only those; it writes through
+  one `do shell script ... with administrator privileges` command.
+  `DisplayReconnector.swift` makes a display re-read the file: a probe first,
+  then `SLSConfigureDisplayEnabled` off and on, never for the only active
+  display.
+- `StreamEngine.swift` is the only code that captures the screen
+  (ScreenCaptureKit), and asks for Screen Recording only when a stream starts.
 - `Updater.swift` is the only code that uses the network. It reads the latest
   release from the GitHub API, downloads `FreeDisplay-X.Y.Z.dmg` with progress
   and speed, checks it against `FreeDisplay-X.Y.Z.dmg.sha256`, mounts it with
@@ -60,6 +70,11 @@ Rules for changing this repository. `CLAUDE.md` is a symlink to this file.
   unless kept, and is torn down when the panel goes away, stops mirroring, or the
   app quits. On launch, it is restored for a panel the user kept it on that still
   has no fractional HiDPI mode.
+- Standalone virtual displays (`FreeDisplay.virtualDisplayConfigs`) get a
+  product ID and serial derived from their saved UUID; never change that
+  derivation. A mirror onto a physical display reverts after 15 seconds unless
+  kept, and a physical display is always unmirrored before its source is
+  released.
 - Presets derive from the panel's native size: native/1.25, native/(4/3) and
   native/1.6, each within 80 px and at the native aspect ratio (±0.04), plus
   native 1×. Never hard-code a resolution.
@@ -85,6 +100,9 @@ Rules for changing this repository. `CLAUDE.md` is a symlink to this file.
   keys `FreeDisplay.displayColor`, `FreeDisplay.softwareBrightness` and
   `FreeDisplay.softwareWarmth` (1.3.1's values, adopted once by the display
   the panel starts on), `FreeDisplay.virtualHiDPIDisplays`,
+  `FreeDisplay.virtualHiDPITargets`, `FreeDisplay.virtualDisplayConfigs`,
+  `FreeDisplay.customHiDPI`, the distributed notification
+  `local.opensource.FreeDisplay.virtualDisplaysChanged`,
   `FreeDisplay.autoCheckUpdates`,
   `FreeDisplay.lastUpdateCheck` and `FreeDisplay.updatedFrom`, and the virtual
   display's vendor ID `0xF0D1` are installed state: renaming one breaks
@@ -109,7 +127,8 @@ Rules for changing this repository. `CLAUDE.md` is a symlink to this file.
 - Swift tools 5.9 and macOS 13: `Package.swift` and `LSMinimumSystemVersion`
   in `Info.plist` change together.
 - No third-party dependencies; system frameworks only (AppKit, SwiftUI,
-  CoreGraphics, IOKit, ServiceManagement, Security, CryptoKit).
+  CoreGraphics, IOKit, ServiceManagement, Security, CryptoKit,
+  ScreenCaptureKit).
 - The release build has no warnings; keep it that way.
 
 ## Verification

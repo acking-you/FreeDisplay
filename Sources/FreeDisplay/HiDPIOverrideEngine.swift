@@ -92,10 +92,12 @@ public final class HiDPIOverrideEngine {
     public func overrideURL(_ model: Model) -> URL { overridesRoot.appendingPathComponent(model.relativePath) }
     private func systemOverrideURL(_ model: Model) -> URL { systemOverridesRoot.appendingPathComponent(model.relativePath) }
 
-    /// Whether FreeDisplay can add HiDPI sizes for this display: a real external panel.
+    /// Whether FreeDisplay can add HiDPI sizes for this display: a real external panel. EDID vendor and product IDs
+    /// are 16-bit; the placeholder macOS shows while displays sleep reports four-character codes ('unkn', 'virt').
     public static func supports(_ display: DisplayDevice) -> Bool {
-        !display.isBuiltIn && !display.virtualHiDPI && CGDisplayVendorNumber(display.id) != VirtualDisplayEngine.vendorID
-            && CGDisplayVendorNumber(display.id) != 0
+        let vendor = CGDisplayVendorNumber(display.id), product = CGDisplayModelNumber(display.id)
+        return !display.isBuiltIn && !display.virtualHiDPI && vendor != VirtualDisplayEngine.vendorID
+            && vendor != 0 && vendor <= 0xFFFF && product <= 0xFFFF
     }
 
     // MARK: Entries
