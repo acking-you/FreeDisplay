@@ -49,6 +49,8 @@ public final class DisplayViewModel: ObservableObject {
     var mirrorTimer: Timer?
     var mirrorRestoreTried: Set<String> = []
     var virtualObservers: [NSObjectProtocol] = []
+    /// The check that runs once the screens have settled (scheduleMirrorCheck).
+    var mirrorCheck: Task<Void, Never>?
 
     private var screenObserver: NSObjectProtocol?
 
@@ -316,16 +318,8 @@ public final class DisplayViewModel: ObservableObject {
     /// connection, for a panel the user kept it on that is connected and still has no native fractional HiDPI mode.
     private func syncVirtualHiDPI() {
         if let s = VirtualDisplayEngine.shared.session {
-            if CGDisplayIsOnline(s.physicalID) == 0 || CGDisplayMirrorsDisplay(s.physicalID) != s.virtualID {
-                cancelVirtualTimer()
-                if pendingRevertSeconds > 0 {
-                    revertRefreshRateChange()
-                }
-                VirtualDisplayEngine.shared.stop()
-                if selectedDisplayID == s.virtualID {
-                    selectedDisplayID = s.physicalID
-                }
-                refreshDisplays()
+            if Self.fallbackGone(s) {
+                scheduleMirrorCheck()
             }
             return
         }
@@ -358,6 +352,26 @@ public final class DisplayViewModel: ObservableObject {
             }
             self.refreshDisplays()
         }
+    }
+
+    private static func fallbackGone(_ s: VirtualDisplayEngine.Session) -> Bool {
+        CGDisplayIsOnline(s.physicalID) == 0 || CGDisplayMirrorsDisplay(s.physicalID) != s.virtualID
+    }
+
+    /// Tears the fallback down if its panel went away or stopped mirroring; the virtual display would otherwise be an
+    /// invisible extended desktop. Runs once the screens have settled, since a panel can drop offline for a few
+    /// seconds while it re-syncs to a mirror.
+    func tearDownGoneFallback() {
+        guard let s = VirtualDisplayEngine.shared.session, Self.fallbackGone(s) else { return }
+        cancelVirtualTimer()
+        if pendingRevertSeconds > 0 {
+            revertRefreshRateChange()
+        }
+        VirtualDisplayEngine.shared.stop()
+        if selectedDisplayID == s.virtualID {
+            selectedDisplayID = s.physicalID
+        }
+        refreshDisplays()
     }
 
     public func selectMode(_ mode: DisplayModeItem, requireConfirmIfHzChanges: Bool = true) {

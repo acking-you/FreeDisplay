@@ -24,7 +24,7 @@ extension DisplayViewModel {
                 try? await Task.sleep(nanoseconds: 3_000_000_000)
                 guard let self = self else { return }
                 self.refreshDisplays()
-                self.syncCustomVirtualDisplays()
+                self.scheduleMirrorCheck()
             }
         })
         guard engine.isAvailable else { return }
@@ -34,7 +34,7 @@ extension DisplayViewModel {
             for config in atLaunch {
                 await self.create(config, quietly: true)
             }
-            self.syncCustomVirtualDisplays()
+            self.checkMirrors()
         }
     }
 
@@ -209,6 +209,10 @@ extension DisplayViewModel {
         if let m = engine.mirrors[physicalID], selectedDisplayID == m.virtualID {
             selectedDisplayID = physicalID
         }
+        // Not put back by itself during this connection; a saved association comes back on the next one.
+        if let key = engine.mirrors[physicalID]?.physicalKey {
+            mirrorRestoreTried.insert(key)
+        }
         engine.unmirror(physicalID)
         refreshDisplays()
     }
@@ -243,15 +247,39 @@ extension DisplayViewModel {
         pendingMirrorPanel = nil
     }
 
+    /// Called on every screen change.
+    func syncCustomVirtualDisplays() {
+        scheduleMirrorCheck()
+    }
+
+    /// Runs checkMirrors once the screens have been quiet for 6 seconds. A panel can drop offline for a few seconds
+    /// while it re-syncs to a new mirror (3.4 s measured on a G24H2 with macOS 27); judged during that, a working
+    /// mirror would look gone.
+    func scheduleMirrorCheck() {
+        mirrorCheck?.cancel()
+        mirrorCheck = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 6_000_000_000)
+            guard !Task.isCancelled else { return }
+            self.tearDownGoneFallback()
+            self.checkMirrors()
+        }
+    }
+
     /// Keeps the mirrors in step with the hardware: drops one whose panel went away or stopped mirroring, and puts a
     /// saved one back, once per connection, onto its own panel only.
-    func syncCustomVirtualDisplays() {
+    func checkMirrors() {
         let dropped = engine.dropStaleMirrors()
         if let pending = pendingMirrorPanel, dropped.contains(where: { $0.physicalID == pending }) {
             cancelMirrorTimer()
         }
+        // A panel that is gone once the screens settled was disconnected: its saved mirror may come back next time.
+        let online = Set(Self.onlineDisplays().map { VirtualDisplayEngine.key(for: $0) })
+        mirrorRestoreTried.formIntersection(online)
+        // One that is still here was unmirrored by someone else (System Settings): don't fight it.
+        for m in dropped where online.contains(m.physicalKey) {
+            mirrorRestoreTried.insert(m.physicalKey)
+        }
         let targets = mirrorTargets
-        mirrorRestoreTried.formIntersection(targets.map { VirtualDisplayEngine.key(for: $0.id) })
         var restored = false
         for config in virtualConfigs {
             guard let key = config.mirrorTargetKey, isCreated(config), mirrorPanel(of: config) == nil,
@@ -263,6 +291,13 @@ extension DisplayViewModel {
         if !dropped.isEmpty || restored {
             refreshDisplays()
         }
+    }
+
+    private static func onlineDisplays() -> [CGDirectDisplayID] {
+        var ids = [CGDirectDisplayID](repeating: 0, count: 32)
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(32, &ids, &count) == .success else { return [] }
+        return Array(ids.prefix(Int(count)))
     }
 
     // MARK: HiDPI past the canvas cap (#8)
