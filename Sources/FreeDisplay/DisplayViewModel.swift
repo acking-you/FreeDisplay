@@ -38,6 +38,14 @@ public final class DisplayViewModel: ObservableObject {
     private var screenObserver: NSObjectProtocol?
     private var localeObserver: NSObjectProtocol?
 
+    // Streaming a virtual display into a full-screen window on another display (StreamEngine)
+    @Published public private(set) var streamState: StreamEngine.State = .idle
+    @Published public var streamSourceID: CGDirectDisplayID = 0
+    @Published public var streamTargetID: CGDirectDisplayID = 0
+    /// Why the last stream failed to start or stopped on its own; shown in the stream section until the next start.
+    @Published public private(set) var streamNotice: String?
+    @Published public private(set) var streamNeedsPermission = false
+
     public init() {
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
         language = L10n.current
@@ -73,6 +81,13 @@ public final class DisplayViewModel: ObservableObject {
         }
 
         syncVirtualHiDPI()
+        StreamEngine.shared.onStateChange = { [weak self] state in self?.streamState = state }
+        StreamEngine.shared.onStop = { [weak self] reason in
+            if reason != .user {
+                self?.streamNotice = reason.message
+                self?.streamNeedsPermission = reason == .permissionDenied
+            }
+        }
     }
 
     deinit {
@@ -391,6 +406,42 @@ public final class DisplayViewModel: ObservableObject {
 
     public func openSystemDisplaySettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    // MARK: - Streaming
+
+    public var streamSources: [StreamEngine.Endpoint] { StreamEngine.sources() }
+
+    public var streamTargets: [StreamEngine.Endpoint] { StreamEngine.targets(excluding: streamSourceID) }
+
+    /// Starts streaming the chosen (or first) virtual display to the chosen (or first) other display.
+    public func startStream() {
+        guard streamState == .idle,
+              let source = streamSources.first(where: { $0.id == streamSourceID }) ?? streamSources.first else { return }
+        streamSourceID = source.id
+        guard let target = streamTargets.first(where: { $0.id == streamTargetID }) ?? streamTargets.first else {
+            showFlashMessage(L10n.tr(zh: "没有可以显示串流的其他显示器", en: "No other display to show the stream on"))
+            return
+        }
+        streamTargetID = target.id
+        streamNotice = nil
+        streamNeedsPermission = false
+        Task { @MainActor in
+            if case .failure(let error) = await StreamEngine.shared.start(source: source.id, target: target.id) {
+                self.streamNeedsPermission = error == .permissionDenied
+                self.streamNotice = L10n.tr(zh: "串流失败：\(error.message)", en: "Streaming failed: \(error.message)")
+            }
+        }
+    }
+
+    public func stopStream() {
+        StreamEngine.shared.stop()
+    }
+
+    public func openScreenRecordingSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
             NSWorkspace.shared.open(url)
         }
     }

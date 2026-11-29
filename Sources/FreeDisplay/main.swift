@@ -124,6 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if viewModel.pendingRevertSeconds > 0 {
             viewModel.revertRefreshRateChange()
         }
+        StreamEngine.shared.stop()
         VirtualDisplayEngine.shared.stop()
     }
 
