@@ -253,7 +253,7 @@ struct BeyondCapCard: View {
             }
             ForEach(targets) { t in
                 HStack {
-                    Text("\(t.width) × \(t.height)").font(.system(size: 11, design: .monospaced))
+                    Text(verbatim: "\(t.width) × \(t.height)").font(.system(size: 11, design: .monospaced))
                     Text(Self.label(t.kind))
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundColor(Self.isNative(t.kind) ? .accentColor : .orange)
@@ -301,7 +301,7 @@ struct NativeReturnRow: View {
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
                     ForEach(vm.mirroredPanelNativeModes.prefix(4)) { m in
-                        Button("\(m.width)×\(m.height)") { vm.returnToNativeMode(m) }
+                        Button(String("\(m.width)×\(m.height)")) { vm.returnToNativeMode(m) }
                             .buttonStyle(.bordered)
                             .controlSize(.mini)
                     }

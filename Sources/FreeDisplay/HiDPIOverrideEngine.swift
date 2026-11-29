@@ -169,6 +169,14 @@ public final class HiDPIOverrideEngine {
         if size.width % 2 != 0 || size.height % 2 != 0 {
             return L10n.tr(zh: "宽和高须为偶数", en: "Width and height must be even")
         }
+        // A size macOS offers by itself needs no entry (one FreeDisplay wrote is fine to add again: nothing changes).
+        let ours = Set(shared.record(Model(display.id)).manual + shared.record(Model(display.id)).flexible)
+        if !ours.contains(size), display.safeModes.contains(where: { $0.isHiDPI && $0.width == size.width && $0.height == size.height }) {
+            return L10n.tr(
+                zh: "macOS 已为这台显示器提供 \(size.sizeText) HiDPI，无需添加",
+                en: "macOS already offers \(size.sizeText) HiDPI on this display"
+            )
+        }
         return nil
     }
 

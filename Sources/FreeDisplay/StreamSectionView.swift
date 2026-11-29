@@ -45,11 +45,11 @@ extension MenuBarPopoverView {
                 .controlSize(.small)
             case .idle:
                 Picker(L10n.tr(zh: "源", en: "Source"), selection: source) {
-                    ForEach(sources) { Text("\($0.name) (\($0.pixelWidth)×\($0.pixelHeight))").tag($0.id) }
+                    ForEach(sources) { Text(verbatim: "\($0.name) (\($0.pixelWidth)×\($0.pixelHeight))").tag($0.id) }
                 }
                 .font(.system(size: 11))
                 Picker(L10n.tr(zh: "目标", en: "Target"), selection: target) {
-                    ForEach(targets) { Text("\($0.name) (\($0.pixelWidth)×\($0.pixelHeight))").tag($0.id) }
+                    ForEach(targets) { Text(verbatim: "\($0.name) (\($0.pixelWidth)×\($0.pixelHeight))").tag($0.id) }
                 }
                 .font(.system(size: 11))
                 Text(L10n.tr(

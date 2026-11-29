@@ -507,7 +507,7 @@ public struct MenuBarPopoverView: View {
                             vm.selectMode(m, requireConfirmIfHzChanges: false)
                         } label: {
                             HStack {
-                                Text("\(m.width) × \(m.height)")
+                                Text(verbatim: "\(m.width) × \(m.height)")
                                     .font(.system(size: 11.5, weight: active ? .bold : .regular, design: .monospaced))
                                 if m.isHiDPI {
                                     Text("HiDPI")

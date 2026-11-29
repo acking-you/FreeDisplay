@@ -128,14 +128,19 @@ struct CustomHiDPISection: View {
 
     private func row(_ s: HiDPIOverrideEngine.SizeState) -> some View {
         HStack(spacing: 6) {
-            Text(s.size.sizeText).font(.system(size: 11, design: .monospaced))
-            Text(L10n.tr(zh: "画布 \(s.size.canvasText)", en: "Canvas \(s.size.canvasText)"))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(s.size.sizeText).font(.system(size: 11.5, weight: .medium))
+                HStack(spacing: 4) {
+                    Text(L10n.tr(zh: "画布 \(s.size.canvasText)", en: "Canvas \(s.size.canvasText)"))
+                        .foregroundColor(.secondary)
+                    Text(Self.stateLabel(s))
+                        .fontWeight(.semibold)
+                        .foregroundColor(s.offered != nil ? .accentColor : .orange)
+                }
                 .font(.system(size: 10))
-                .foregroundColor(.secondary)
+                .lineLimit(1)
+            }
             Spacer()
-            Text(Self.stateLabel(s))
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundColor(s.offered != nil ? .accentColor : .orange)
             if s.offered != nil && !s.current {
                 Button(L10n.tr(zh: "使用", en: "Use")) { vm.useCustomHiDPI(s) }
                     .buttonStyle(.bordered)
