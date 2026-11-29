@@ -92,6 +92,13 @@ extension CLIRunner {
 
     private static func activate(_ d: DisplayDevice) -> Int32 {
         let expected = HiDPIOverrideEngine.shared.states(for: d).filter { $0.written && $0.offered == nil }.map { $0.size }
+        guard !expected.isEmpty else {
+            print(L10n.tr(
+                zh: "没有待激活的档位：写入的档位 macOS 都已提供。",
+                en: "Nothing to activate: macOS already offers every size that is written."
+            ))
+            return 0
+        }
         var outcome: DisplayReconnector.Outcome?
         Task { @MainActor in
             outcome = await DisplayReconnector.shared.activate(d, expecting: expected)

@@ -76,17 +76,21 @@ public final class DisplayReconnector {
             mode: display.currentMode
         )
 
-        // 1. Ask the framebuffer to probe the display again.
+        // 1. Ask the framebuffer to probe the display again. On Apple silicon that re-links the display: it can drop
+        // out of the active list for a few seconds before it comes back with its modes read again.
         probe(display.id)
-        if let id = await waitForSizes(snap, sizes, seconds: 4), missingSizes(id, sizes).isEmpty {
+        let probed = await waitForSizes(snap, sizes, seconds: 10)
+        if let id = probed, missingSizes(id, sizes).isEmpty {
             restore(snap, as: id)
             return .activated(id)
         }
 
         // 2. Turn it off and on again, only while another display stays active.
         guard canPowerCycle(display.id), let setEnabled = configureEnabled else {
-            let id = find(snap) ?? display.id
-            return .missing(id, missingSizes(id, sizes))
+            guard let id = probed ?? find(snap) else { return .lost }
+            restore(snap, as: id)
+            let missing = missingSizes(id, sizes)
+            return missing.isEmpty ? .activated(id) : .missing(id, missing)
         }
         guard Self.commit({ setEnabled($0, display.id, false) }) else {
             return .missing(display.id, missingSizes(display.id, sizes))
