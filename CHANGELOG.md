@@ -6,6 +6,12 @@ its section here.
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-11-30
+
+- **Help for a refresh-rate counter that stays in the corner.**
+  The **?** next to **Refresh** on external displays explains how to turn off
+  a monitor's own counter and how to tell it apart from a software overlay.
+
 ## [1.3.2] - 2026-11-26
 
 - **Brightness stays on the display you set it for** — with more than one

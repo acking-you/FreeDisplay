@@ -95,6 +95,12 @@ freedisplay reset                          # 亮度恢复 100%，关闭暖色
 
 不带命令运行 `freedisplay` 会打开应用；`--silent` 只在菜单栏启动，不弹出窗口。
 
+### 怎么关掉屏幕角落的「144」？
+
+可以继续用 144 Hz，不需要降刷新率。FreeDisplay 只在控制面板里显示刷新率，不会在桌面上叠加数字。用外接显示器的实体按键或摇杆打开它自己的菜单，在**游戏**或**游戏辅助**里找到**刷新率显示**或 **FPS 计数器**并关闭。不同型号的菜单名称可能不同。
+
+如果不确定数字来自哪里，按 **⇧⌘3** 截图，把图片发到手机上看。如果截图里也有数字，检查游戏或性能监控工具是否开启了叠加显示。FreeDisplay 面板里**刷新率**旁的 **?** 也能查看这些步骤。
+
 ## 开发
 
 应用代码都在 `Sources/FreeDisplay/`：`SkyLightEngine.swift` 读取、应用显示模式并计算预设，`DisplayViewModel.swift` 保存应用状态和刷新率防黑屏逻辑，`MenuBarPopoverView.swift` 是菜单栏面板与主窗口共用的 SwiftUI 界面，`BrightnessController.swift` 负责 DDC/CI 和 gamma 表，`CLI.swift`、`Localization.swift`、`main.swift` 分别负责命令行、双语和启动流程。`build.sh` 负责打包和安装。CI 会编译每次推送和 PR；推送 `vX.Y.Z` 标签后，`scripts/release/macos_package.py` 生成签名并公证的 DMG 并发布（[更新日志](CHANGELOG.md)）。修改时必须遵守的规则见 [AGENTS.md](AGENTS.md)。
