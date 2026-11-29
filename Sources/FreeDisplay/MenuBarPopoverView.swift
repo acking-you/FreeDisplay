@@ -48,6 +48,10 @@ public struct MenuBarPopoverView: View {
                     .padding(.vertical, 12)
             }
 
+            if vm.streamState != .idle || !vm.streamSources.isEmpty {
+                streamSection
+            }
+
             Divider()
             footerSection
         }
