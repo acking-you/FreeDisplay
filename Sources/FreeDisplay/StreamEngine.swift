@@ -97,7 +97,8 @@ public final class StreamEngine {
     private var output: StreamOutput?
     private var window: StreamWindow?
     private var screenObserver: NSObjectProtocol?
-    /// A target that went missing gets a moment to come back: a screen can drop out briefly while macOS reconfigures.
+    /// A target that went missing gets a moment to come back: a physical display can drop out for a few seconds
+    /// while macOS reconfigures (3.3 s measured on a G24H2 with macOS 27, about 2 s after a virtual display appeared).
     private var targetGrace: Task<Void, Never>?
     private var generation = 0 // bumped by every teardown, so a start that is still awaiting notices it was cancelled
 
@@ -273,12 +274,19 @@ public final class StreamEngine {
         } else if let screen = Self.screen(for: target) {
             targetGrace?.cancel()
             targetGrace = nil
-            if let window = window, window.frame != screen.frame {
-                window.setFrame(screen.frame, display: true)
+            if let window = window {
+                if window.frame != screen.frame {
+                    window.setFrame(screen.frame, display: true)
+                }
+                if !window.isVisible {
+                    window.orderFrontRegardless()
+                }
             }
         } else if targetGrace == nil {
+            // Hidden meanwhile: macOS would move it onto another screen, the source included.
+            window?.orderOut(nil)
             targetGrace = Task { @MainActor [weak self] in
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                try? await Task.sleep(nanoseconds: 6_000_000_000)
                 guard let self = self, !Task.isCancelled else { return }
                 self.targetGrace = nil
                 if case .streaming(_, let target) = self.state, Self.screen(for: target) == nil {
