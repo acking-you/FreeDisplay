@@ -6,6 +6,8 @@ its section here.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-30
+
 - **Custom HiDPI sizes on the monitor itself** — add a looks-like size, and
   FreeDisplay writes it to the macOS display override for that monitor model,
   keeping the file's other settings and removing only what it added (#3).
