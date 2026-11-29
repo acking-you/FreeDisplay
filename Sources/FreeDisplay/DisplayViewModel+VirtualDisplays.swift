@@ -50,18 +50,18 @@ extension DisplayViewModel {
     }
 
     /// Physical displays a virtual display can be mirrored onto: real panels that mirror nothing and aren't in use
-    /// by the HiDPI fallback.
+    /// by the HiDPI fallback. From `displays`, so the panel's views don't query the hardware on every redraw.
     public var mirrorTargets: [DisplayDevice] {
-        let owned = engine.ownedDisplayIDs
-        return SkyLightEngine.shared.queryDisplays().filter {
-            !owned.contains($0.id) && CGDisplayVendorNumber($0.id) != VirtualDisplayEngine.vendorID
-                && engine.session?.physicalID != $0.id && CGDisplayMirrorsDisplay($0.id) == kCGNullDirectDisplay
+        displays.filter {
+            !$0.virtualHiDPI && CGDisplayVendorNumber($0.id) != VirtualDisplayEngine.vendorID
+                && engine.session?.physicalID != $0.id && engine.mirrors[$0.id] == nil
+                && CGDisplayMirrorsDisplay($0.id) == kCGNullDirectDisplay
         }
     }
 
     public func savedTargetName(_ config: VirtualDisplayConfig) -> String? {
         guard let key = config.mirrorTargetKey else { return nil }
-        return SkyLightEngine.shared.queryDisplays().first { VirtualDisplayEngine.key(for: $0.id) == key }?.name
+        return displays.first { VirtualDisplayEngine.key(for: $0.id) == key }?.name
             ?? L10n.tr(zh: "未连接的显示器", en: "a display that isn't connected")
     }
 
@@ -268,6 +268,7 @@ extension DisplayViewModel {
     /// Keeps the mirrors in step with the hardware: drops one whose panel went away or stopped mirroring, and puts a
     /// saved one back, once per connection, onto its own panel only.
     func checkMirrors() {
+        refreshDisplays()
         let dropped = engine.dropStaleMirrors()
         if let pending = pendingMirrorPanel, dropped.contains(where: { $0.physicalID == pending }) {
             cancelMirrorTimer()

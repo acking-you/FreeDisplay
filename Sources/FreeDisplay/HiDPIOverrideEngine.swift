@@ -134,10 +134,20 @@ public final class HiDPIOverrideEngine {
             ?? ["DisplayVendorID": Int(model.vendor), "DisplayProductID": Int(model.product)]
     }
 
-    /// Every size in the model's override file, whoever added it.
+    private var writtenCache: [URL: (modified: Date?, sizes: Set<ScaledSize>)] = [:]
+
+    /// Every size in the model's override file, whoever added it. Read again only when the file changes, since the
+    /// panel asks on every redraw.
     public func writtenSizes(_ model: Model) -> Set<ScaledSize> {
-        let entries = readPlist(overrideURL(model))?[Self.scaleKey] as? [Data] ?? []
-        return Set(entries.compactMap(Self.decode))
+        let url = overrideURL(model)
+        let modified = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        if let cached = writtenCache[url], cached.modified == modified, modified != nil {
+            return cached.sizes
+        }
+        let entries = readPlist(url)?[Self.scaleKey] as? [Data] ?? []
+        let sizes = Set(entries.compactMap(Self.decode))
+        writtenCache[url] = (modified, sizes)
+        return sizes
     }
 
     func record(_ model: Model) -> Record {
