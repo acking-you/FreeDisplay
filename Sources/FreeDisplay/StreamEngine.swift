@@ -97,13 +97,11 @@ public final class StreamEngine {
     private var output: StreamOutput?
     private var window: StreamWindow?
     private var screenObserver: NSObjectProtocol?
+    /// A target that went missing gets a moment to come back: a screen can drop out briefly while macOS reconfigures.
+    private var targetGrace: Task<Void, Never>?
     private var generation = 0 // bumped by every teardown, so a start that is still awaiting notices it was cancelled
-    private var lastStatistics = StreamStatistics()
 
     private init() {}
-
-    /// Frames drawn, the time they took, and the mean delay from capture to drawing, for the current or last stream.
-    var statistics: StreamStatistics { output?.statistics ?? lastStatistics }
 
     // MARK: - Displays
 
@@ -249,7 +247,6 @@ public final class StreamEngine {
     private func teardown() {
         generation += 1
         if let output = output {
-            lastStatistics = output.statistics
             output.detach()
         }
         if let stream = stream {
@@ -261,6 +258,8 @@ public final class StreamEngine {
             NotificationCenter.default.removeObserver(observer)
             screenObserver = nil
         }
+        targetGrace?.cancel()
+        targetGrace = nil
         window?.onEscape = nil
         window?.orderOut(nil)
         window?.close()
@@ -272,11 +271,22 @@ public final class StreamEngine {
         if CGDisplayIsOnline(source) == 0 || CGDisplayIsActive(source) == 0 {
             finish(.sourceGone)
         } else if let screen = Self.screen(for: target) {
+            targetGrace?.cancel()
+            targetGrace = nil
             if let window = window, window.frame != screen.frame {
                 window.setFrame(screen.frame, display: true)
             }
-        } else {
-            finish(.targetGone)
+        } else if targetGrace == nil {
+            targetGrace = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                guard let self = self, !Task.isCancelled else { return }
+                self.targetGrace = nil
+                if case .streaming(_, let target) = self.state, Self.screen(for: target) == nil {
+                    self.finish(.targetGone)
+                } else {
+                    self.checkDisplays()
+                }
+            }
         }
     }
 
@@ -310,15 +320,6 @@ public final class StreamEngine {
     }
 }
 
-struct StreamStatistics {
-    var frames = 0
-    var firstFrame: UInt64 = 0
-    var lastFrame: UInt64 = 0
-    var latencyTotalMs: Double = 0
-
-    var meanLatencyMs: Double { frames > 0 ? latencyTotalMs / Double(frames) : 0 }
-}
-
 /// Receives frames on its own queue and puts each new one into the window's layer.
 private final class StreamOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label: "local.opensource.FreeDisplay.stream", qos: .userInteractive)
@@ -328,21 +329,9 @@ private final class StreamOutput: NSObject, SCStreamOutput, SCStreamDelegate {
     private let lock = NSLock()
     private var layer: CALayer?
     private var held: [CMSampleBuffer] = [] // keeps the surface on screen from being reused while it is shown
-    private var stats = StreamStatistics()
-    private static let ticksToMs: Double = {
-        var info = mach_timebase_info_data_t()
-        mach_timebase_info(&info)
-        return Double(info.numer) / Double(info.denom) / 1_000_000
-    }()
 
     init(layer: CALayer) {
         self.layer = layer
-    }
-
-    var statistics: StreamStatistics {
-        lock.lock()
-        defer { lock.unlock() }
-        return stats
     }
 
     func detach() {
@@ -373,15 +362,6 @@ private final class StreamOutput: NSObject, SCStreamOutput, SCStreamDelegate {
         held.append(sampleBuffer)
         if held.count > 2 {
             held.removeFirst()
-        }
-        let now = mach_absolute_time()
-        if stats.frames == 0 {
-            stats.firstFrame = now
-        }
-        stats.lastFrame = now
-        stats.frames += 1
-        if let captured = info[.displayTime] as? UInt64, now > captured {
-            stats.latencyTotalMs += Double(now - captured) * Self.ticksToMs
         }
     }
 
@@ -432,6 +412,19 @@ private final class StreamWindow: NSWindow {
                             width: size.width, height: size.height)
         hint.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin]
         view.addSubview(hint)
+
+        // Always there, in the corner: with the target as the only real screen, the window covers the menu bar and
+        // the FreeDisplay panel, and Esc only reaches the window once it is key again.
+        let stop = FirstClickButton(title: L10n.tr(zh: "停止串流", en: "Stop Streaming"))
+        stop.bezelStyle = .rounded
+        stop.controlSize = .regular
+        stop.sizeToFit()
+        stop.frame.origin = NSPoint(x: view.bounds.width - stop.frame.width - 16, y: view.bounds.height - stop.frame.height - 16)
+        stop.autoresizingMask = [.minXMargin, .minYMargin]
+        stop.alphaValue = 0.7
+        stop.onClick = { [weak self] in self?.onEscape?() }
+        view.addSubview(stop)
+        stopButton = stop
         contentView = view
 
         Task { @MainActor [weak hint] in
@@ -445,6 +438,7 @@ private final class StreamWindow: NSWindow {
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+    private(set) var stopButton: NSButton?
 
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 53 { // Esc
@@ -457,4 +451,24 @@ private final class StreamWindow: NSWindow {
     override func cancelOperation(_ sender: Any?) {
         onEscape?()
     }
+}
+
+/// A button that works on the first click, even while FreeDisplay isn't the active app.
+private final class FirstClickButton: NSButton {
+    var onClick: (() -> Void)?
+
+    init(title: String) {
+        super.init(frame: .zero)
+        self.title = title
+        self.target = self
+        self.action = #selector(clicked)
+    }
+
+    required init?(coder: NSCoder) {
+        return nil
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    @objc private func clicked() { onClick?() }
 }
